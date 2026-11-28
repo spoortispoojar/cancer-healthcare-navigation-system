@@ -1,5 +1,5 @@
 
-from sqlalchemy import Column, Integer, String, Text, text
+from sqlalchemy import Column, Integer, String, Text, text, Float
 from sqlalchemy.dialects.postgresql import ARRAY
 
 from app.database import Base
@@ -38,6 +38,9 @@ class Facility(Base):
         Text,
         nullable=False
     )
+
+    latitude = Column(Float, nullable=True)
+    longitude = Column(Float, nullable=True)
 
     contact_number = Column(
         String(20),

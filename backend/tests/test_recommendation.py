@@ -127,3 +127,91 @@ def test_verified_support_services_are_matched_and_ranked():
             # Test records are not permanently stored.
             db.rollback()
 
+
+def test_facilities_are_ranked_by_distance():
+    with SessionLocal() as db:
+        try:
+            closer_facility = Facility(
+                facility_name="Closer Test Hospital",
+                city="Distance Test City",
+                cancer_types=["Breast"],
+                services=[],
+                support_services=["Psychological support"],
+                address="Closer Address",
+                latitude=12.001,
+                longitude=77.000
+            )
+
+            farther_facility = Facility(
+                facility_name="Farther Test Hospital",
+                city="Distance Test City",
+                cancer_types=["Breast"],
+                services=[],
+                support_services=["Psychological support"],
+                address="Farther Address",
+                latitude=12.010,
+                longitude=77.000
+            )
+
+            db.add_all([closer_facility, farther_facility])
+            db.flush()
+
+            results = recommend_facilities(
+                db,
+                city="Distance Test City",
+                cancer_type="Breast Cancer",
+                required_support_services=["Psychological support"],
+                patient_latitude=12.000,
+                patient_longitude=77.000
+            )
+
+            assert len(results) == 2
+            assert results[0]["facility_name"] == "Closer Test Hospital"
+            assert results[1]["facility_name"] == "Farther Test Hospital"
+            assert results[0]["distance_km"] < results[1]["distance_km"]
+
+        finally:
+            db.rollback()
+
+
+def test_facilities_without_coordinates_are_still_recommended():
+    with SessionLocal() as db:
+        try:
+            facility = Facility(
+                facility_name="No Coordinates Hospital",
+                city="No Coordinates City",
+                cancer_types=["Breast"],
+                services=[],
+                support_services=[],
+                address="Test Address"
+            )
+
+            db.add(facility)
+            db.flush()
+
+            results = recommend_facilities(
+                db,
+                city="No Coordinates City",
+                cancer_type="Breast Cancer",
+                patient_latitude=12.000,
+                patient_longitude=77.000
+            )
+
+            assert len(results) == 1
+            assert results[0]["distance_km"] is None
+
+        finally:
+            db.rollback()
+
+
+def test_incomplete_patient_coordinates_are_rejected():
+    with SessionLocal() as db:
+        with pytest.raises(ValueError):
+            recommend_facilities(
+                db,
+                city="Bengaluru",
+                cancer_type="Breast Cancer",
+                patient_latitude=12.9716,
+                patient_longitude=None
+            )
+

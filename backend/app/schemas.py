@@ -6,7 +6,8 @@ from pydantic import (
     ConfigDict,
     Field,
     StrictInt,
-    field_validator
+    field_validator,
+    model_validator
 )
 
 
@@ -220,6 +221,8 @@ class AssessmentRequest(BaseModel):
     city: str = Field(min_length=1, max_length=100)
     patient: PatientMLInput
 
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
     @field_validator("city")
     @classmethod
     def validate_city(cls, value):
@@ -229,3 +232,17 @@ class AssessmentRequest(BaseModel):
             raise ValueError("City cannot be empty.")
 
         return cleaned_city
+    @field_validator("latitude", "longitude", mode="before")
+    @classmethod
+    def reject_boolean_coordinates(cls, value):
+        if isinstance(value, bool):
+            raise ValueError("Coordinates must be valid numbers.")
+        return value
+
+    @model_validator(mode="after")
+    def validate_coordinate_pair(self):
+        if (self.latitude is None) != (self.longitude is None):
+            raise ValueError(
+                "Both latitude and longitude must be provided together."
+            )
+        return self

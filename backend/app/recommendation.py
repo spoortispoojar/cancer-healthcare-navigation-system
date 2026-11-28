@@ -3,9 +3,9 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models import Facility
+from app.utils.distance import calculate_distance_km
 
 
-# Map frontend/ML cancer labels to database labels.
 CANCER_TYPE_MAP = {
     "Breast Cancer": "Breast",
     "Lung Cancer": "Lung",
@@ -16,18 +16,10 @@ def recommend_facilities(
     db: Session,
     city: str,
     cancer_type: str,
-    required_support_services: list[str] | None = None
+    required_support_services: list[str] | None = None,
+    patient_latitude: float | None = None,
+    patient_longitude: float | None = None
 ) -> list[dict]:
-    """
-    Find and rank facilities using location, cancer type,
-    and verified available support services.
-
-    Facilities are ranked by the number of requested support
-    services they explicitly list as available.
-
-    A facility can still match by city and cancer type when
-    no requested support services are listed.
-    """
 
     if not isinstance(city, str) or not city.strip():
         raise ValueError("A valid city is required.")
@@ -41,9 +33,7 @@ def recommend_facilities(
         required_support_services = []
 
     if not isinstance(required_support_services, list):
-        raise TypeError(
-            "Required support services must be a list."
-        )
+        raise TypeError("Required support services must be a list.")
 
     if any(
         not isinstance(service, str) or not service.strip()
@@ -53,9 +43,14 @@ def recommend_facilities(
             "Every requested support service must be a non-empty string."
         )
 
+    # Patient coordinates must be provided together.
+    if (patient_latitude is None) != (patient_longitude is None):
+        raise ValueError(
+            "Both patient latitude and longitude must be provided together."
+        )
+
     database_cancer_type = CANCER_TYPE_MAP[cancer_type]
 
-    # Find facilities in the requested city.
     city_facilities = (
         db.query(Facility)
         .filter(
@@ -68,7 +63,6 @@ def recommend_facilities(
 
     for facility in city_facilities:
 
-        # Check whether the facility supports this cancer type.
         supported_cancer_types = {
             item.casefold()
             for item in (facility.cancer_types or [])
@@ -77,10 +71,7 @@ def recommend_facilities(
         if database_cancer_type.casefold() not in supported_cancer_types:
             continue
 
-        # Only use explicitly recorded support services.
-        available_support_services = (
-            facility.support_services or []
-        )
+        available_support_services = facility.support_services or []
 
         available_lookup = {
             service.casefold(): service
@@ -99,8 +90,22 @@ def recommend_facilities(
             if service.casefold() not in available_lookup
         ]
 
-        # Transparent ranking: one point per matched support service.
         match_score = len(matched_services)
+
+        distance_km = None
+
+        if (
+            patient_latitude is not None
+            and patient_longitude is not None
+            and facility.latitude is not None
+            and facility.longitude is not None
+        ):
+            distance_km = calculate_distance_km(
+                patient_latitude,
+                patient_longitude,
+                facility.latitude,
+                facility.longitude
+            )
 
         explanation = [
             f"Located in {facility.city}.",
@@ -109,20 +114,23 @@ def recommend_facilities(
 
         if matched_services:
             explanation.append(
-                "Verified matching support services: "
+                "Matching support services: "
                 + ", ".join(matched_services)
                 + "."
             )
-
         elif required_support_services:
             explanation.append(
                 "No requested support services are currently "
-                "listed as verified for this facility."
+                "listed for this facility."
             )
-
         else:
             explanation.append(
                 "No additional support services were requested."
+            )
+
+        if distance_km is not None:
+            explanation.append(
+                f"Approximately {distance_km} km from the patient's location."
             )
 
         recommendations.append({
@@ -138,14 +146,20 @@ def recommend_facilities(
             "matched_support_services": matched_services,
             "unmatched_support_services": unmatched_services,
             "match_score": match_score,
+            "latitude": facility.latitude,
+            "longitude": facility.longitude,
+            "distance_km": distance_km,
             "match_explanation": " ".join(explanation)
         })
 
-    # Highest support-service match first.
-    # Facility name provides deterministic ordering for ties.
+    # Rank by support-service matches first,
+    # then by distance when available,
+    # then by facility name for consistent ordering.
     recommendations.sort(
         key=lambda item: (
             -item["match_score"],
+            item["distance_km"] is None,
+            item["distance_km"] if item["distance_km"] is not None else float("inf"),
             item["facility_name"].casefold()
         )
     )

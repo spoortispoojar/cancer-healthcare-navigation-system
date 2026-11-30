@@ -7,7 +7,7 @@ from pydantic import (
     Field,
     StrictInt,
     field_validator,
-    model_validator
+    model_validator,
 )
 
 
@@ -22,23 +22,18 @@ class PatientMLInput(BaseModel):
         extra="forbid",
         populate_by_name=True
     )
+
     @field_validator("age_years", mode="before")
     @classmethod
     def reject_boolean_age(cls, value):
         if isinstance(value, bool):
             raise ValueError("Age must be a valid positive number.")
-
         return value
-    # --------------------------------
-    # 1. Numerical feature
-    # --------------------------------
 
+    # 1. Numerical feature
     age_years: float = Field(gt=0)
 
-    # --------------------------------
     # 2. Categorical features
-    # --------------------------------
-
     cancer_type: Literal[
         "Breast Cancer",
         "Lung Cancer"
@@ -107,10 +102,7 @@ class PatientMLInput(BaseModel):
         "Yes"
     ]
 
-    # --------------------------------
     # 3. Binary symptom features
-    # --------------------------------
-
     fatigue: StrictInt = Field(alias="Fatigue", ge=0, le=1)
 
     shortness_of_breath: StrictInt = Field(
@@ -223,6 +215,7 @@ class AssessmentRequest(BaseModel):
 
     latitude: float | None = Field(default=None, ge=-90, le=90)
     longitude: float | None = Field(default=None, ge=-180, le=180)
+
     @field_validator("city")
     @classmethod
     def validate_city(cls, value):
@@ -232,6 +225,7 @@ class AssessmentRequest(BaseModel):
             raise ValueError("City cannot be empty.")
 
         return cleaned_city
+
     @field_validator("latitude", "longitude", mode="before")
     @classmethod
     def reject_boolean_coordinates(cls, value):

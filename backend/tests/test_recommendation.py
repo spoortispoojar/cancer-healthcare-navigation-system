@@ -124,7 +124,6 @@ def test_verified_support_services_are_matched_and_ranked():
             assert results[1]["match_score"] == 1
 
         finally:
-            # Test records are not permanently stored.
             db.rollback()
 
 
@@ -214,4 +213,3 @@ def test_incomplete_patient_coordinates_are_rejected():
                 patient_latitude=12.9716,
                 patient_longitude=None
             )
-

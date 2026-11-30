@@ -49,11 +49,10 @@ def create_assessment(
     facility_db: Session = Depends(get_facility_db),
     predictor: Callable[[dict], dict] = Depends(get_support_predictor)
 ):
-    # 1. Convert validated patient input into the exact
-    #    35 feature names expected by the ML model.
+    # 1. Convert validated patient input into ML feature format.
     patient_data = request.patient.model_dump(by_alias=True)
 
-    # 2. Obtain the ML prediction.
+    # 2. Obtain ML prediction.
     prediction = predictor(patient_data)
 
     if not isinstance(prediction, dict):
@@ -67,7 +66,7 @@ def create_assessment(
     if support_requirement not in {"Low", "Moderate", "High"}:
         raise HTTPException(
             status_code=500,
-            detail="Invalid support requirement returned by the predictor."
+            detail="Invalid support requirement returned by predictor."
         )
 
     # 3. Identify patient support services.
@@ -81,8 +80,7 @@ def create_assessment(
         for item in support_result["services"]
     ]
 
-    # 4. Recommend facilities for patient support services
-    #    using the existing backend database.
+    # 4. Recommend facilities for patient support services.
     support_facilities = recommend_facilities(
         db=db,
         city=request.city,
@@ -92,8 +90,7 @@ def create_assessment(
         patient_longitude=request.longitude
     )
 
-    # 5. Map the patient's stated treatment to production
-    #    healthcare facility service codes.
+    # 5. Map the patient's selected treatment.
     treatment_mapping = map_treatment_requirements(
         patient_data["current_treatment"]
     )
@@ -102,8 +99,7 @@ def create_assessment(
         "required_services"
     ]
 
-    # 6. Find facilities with verified treatment services
-    #    using the separate facility database.
+    # 6. Find facilities with verified treatment services.
     treatment_facilities = recommend_verified_facilities(
         db=facility_db,
         required_service_codes=required_treatment_services,
@@ -115,26 +111,35 @@ def create_assessment(
     # 7. Return both recommendation categories separately.
     return {
         "status": "success",
+
         "patient_summary": {
             "cancer_type": patient_data["cancer_type"],
             "current_treatment": patient_data["current_treatment"],
             "city": request.city
         },
+
         "support_requirement": support_requirement,
+
         "coordination_guidance": support_result[
             "coordination_guidance"
         ],
+
         "support_services": support_result["services"],
+
         "recommended_facilities": support_facilities,
+
         "treatment_service_mapping": {
             "required_services": required_treatment_services,
             "message": treatment_mapping["message"]
         },
+
         "treatment_facility_recommendations": treatment_facilities,
+
         "message": (
             "Healthcare navigation results generated successfully. "
             "Patient support services and verified treatment-facility "
             "matches are presented separately."
         ),
+
         "disclaimer": support_result["disclaimer"]
     }

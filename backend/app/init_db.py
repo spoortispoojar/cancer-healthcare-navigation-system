@@ -29,6 +29,7 @@ SAMPLE_FACILITIES = [
             "Caregiver support",
             "Symptom-management support"
         ],
+        "verified_support_services": [],
         "address": "Sample Address, Bengaluru",
         "contact_number": None,
         "facility_type": "Cancer Care Centre",
@@ -50,6 +51,7 @@ SAMPLE_FACILITIES = [
             "Caregiver support",
             "Symptom-management support"
         ],
+        "verified_support_services": [],
         "address": "Sample Address, Mysuru",
         "contact_number": None,
         "facility_type": "Hospital",
@@ -77,8 +79,8 @@ def initialize_database():
 
             if existing_facility is None:
                 db.add(Facility(**facility_data))
+
             else:
-                # Update existing sample facility records.
                 for key, value in facility_data.items():
                     setattr(existing_facility, key, value)
 

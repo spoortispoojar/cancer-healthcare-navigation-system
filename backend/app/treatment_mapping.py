@@ -2,87 +2,92 @@
 """
 Treatment-based healthcare service mapping.
 
-Maps patient-selected treatment categories to facility
-service names for healthcare navigation only.
+Maps patient-selected treatment categories to exact
+facility database service codes.
+
+Unmapped treatment requirements are reported separately.
 
 This module does not diagnose or prescribe treatment.
 """
 
 TREATMENT_SERVICE_MAP = {
-    "Chemoradiation": [
-        "Chemotherapy",
-        "Radiation Therapy"
+    "Chemotherapy": ["CHEMOTHERAPY"],
+
+    "Radiation therapy": ["RADIATION"],
+
+    "Immunotherapy": ["IMMUNOTHERAPY"],
+
+    "Surgery (lumpectomy)": ["SURGICAL_ONCOLOGY"],
+
+    "Surgery (mastectomy)": ["SURGICAL_ONCOLOGY"],
+
+    "Surgery (lobectomy or segmentectomy)": [
+        "SURGICAL_ONCOLOGY"
     ],
 
-    "Chemotherapy": [
-        "Chemotherapy"
+    "Chemoradiation": [
+        "CHEMOTHERAPY",
+        "RADIATION"
     ],
 
     "Chemotherapy + Immunotherapy": [
-        "Chemotherapy",
-        "Immunotherapy"
+        "CHEMOTHERAPY",
+        "IMMUNOTHERAPY"
     ],
 
     "Chemotherapy + Radiation therapy": [
-        "Chemotherapy",
-        "Radiation Therapy"
+        "CHEMOTHERAPY",
+        "RADIATION"
     ],
 
     "Chemotherapy + Targeted therapy": [
-        "Chemotherapy",
-        "Targeted Therapy"
+        "CHEMOTHERAPY"
     ],
 
-    "Follow-up only (treatment completed)": [
-        "Follow-up Care"
-    ],
+    "Hormone therapy": [],
 
-    "Hormone therapy": [
-        "Hormone Therapy"
-    ],
+    "Targeted therapy (HER2)": [],
 
-    "Immunotherapy": [
-        "Immunotherapy"
-    ],
+    "Targeted therapy (EGFR/ALK)": [],
+
+    "Follow-up only (treatment completed)": [],
 
     "Not started yet (newly diagnosed)": [],
 
-    "Palliative / supportive care": [
-        "Palliative Care",
-        "Supportive Care"
-    ],
+    "Palliative / supportive care": []
+}
 
-    "Radiation therapy": [
-        "Radiation Therapy"
-    ],
 
-    "Surgery (lobectomy or segmentectomy)": [
-        "Lung Surgery"
+# Treatments for which the current facility database
+# does not have a corresponding service-code mapping.
+UNMAPPED_TREATMENTS = {
+    "Chemotherapy + Targeted therapy": [
+        "Targeted Therapy"
     ],
-
-    "Surgery (lumpectomy)": [
-        "Breast Surgery"
+    "Hormone therapy": [
+        "Hormone Therapy"
     ],
-
-    "Surgery (mastectomy)": [
-        "Breast Surgery"
+    "Targeted therapy (HER2)": [
+        "Targeted Therapy"
     ],
-
     "Targeted therapy (EGFR/ALK)": [
         "Targeted Therapy"
     ],
-
-    "Targeted therapy (HER2)": [
-        "Targeted Therapy"
+    "Follow-up only (treatment completed)": [
+        "Follow-up Care"
+    ],
+    "Palliative / supportive care": [
+        "Palliative Care",
+        "Supportive Care"
     ]
 }
 
 
 def map_treatment_requirements(current_treatment: str) -> dict:
     """
-    Map the patient's selected treatment to facility service names.
+    Map the selected treatment to facility service codes.
 
-    No substitute service is automatically selected.
+    Returns service codes and any unmapped requirements.
     """
 
     if not isinstance(current_treatment, str):
@@ -94,6 +99,7 @@ def map_treatment_requirements(current_treatment: str) -> dict:
         return {
             "status": "NO_TREATMENT_PROVIDED",
             "required_services": [],
+            "unmapped_services": [],
             "message": "No current treatment was provided."
         }
 
@@ -103,33 +109,53 @@ def map_treatment_requirements(current_treatment: str) -> dict:
         return {
             "status": "UNMAPPED_TREATMENT",
             "required_services": [],
+            "unmapped_services": [treatment],
             "message": (
                 "No treatment-service mapping is configured "
-                "for the selected treatment. Further review is required."
+                "for the selected treatment."
             )
         }
 
-    if not required_services:
-        return {
-            "status": "NO_REQUIRED_SERVICES",
-            "required_services": [],
-            "message": (
-                "No treatment facility services are configured "
-                "for this selection."
-            )
-        }
+    unmapped_services = UNMAPPED_TREATMENTS.get(
+        treatment, []
+    ).copy()
+
+    if unmapped_services:
+        status = "PARTIALLY_MAPPED" if required_services else "UNMAPPED_TREATMENT"
+
+        message = (
+            "Some treatment requirements do not have "
+            "corresponding facility database service codes."
+        )
+
+    elif not required_services:
+        status = "NO_REQUIRED_SERVICES"
+
+        message = (
+            "No facility service codes are configured "
+            "for this treatment selection."
+        )
+
+    else:
+        status = "MAPPED"
+
+        message = (
+            "Treatment mapped to facility service codes "
+            "for healthcare navigation only. Facility "
+            "verification is checked separately."
+        )
 
     return {
-        "status": "MAPPED",
+        "status": status,
         "required_services": required_services.copy(),
-        "message": (
-            "Treatment mapped to facility service categories "
-            "for healthcare navigation only. Database matches "
-            "are not independently verified."
-        )
+        "unmapped_services": unmapped_services,
+        "message": message
     }
 
 
-# Backward-compatible function name for frontend-branch code.
 def map_treatment_services(current_treatment: str) -> dict:
+    """
+    Backward-compatible function name.
+    """
+
     return map_treatment_requirements(current_treatment)

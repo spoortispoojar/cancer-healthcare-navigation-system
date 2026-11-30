@@ -89,7 +89,8 @@ def test_verified_support_services_are_matched_and_ranked():
                 cancer_types=["Breast"],
                 services=[],
                 support_services=["Psychological support"],
-                address="Test Address One"
+                address="Test Address One",
+                verified_support_services=["Psychological support"],
             )
 
             facility_two = Facility(
@@ -101,7 +102,11 @@ def test_verified_support_services_are_matched_and_ranked():
                     "Psychological support",
                     "Nutrition support"
                 ],
-                address="Test Address Two"
+                address="Test Address Two",
+                verified_support_services=[
+                   "Psychological support",
+                   "Nutrition support"
+                ],
             )
 
             db.add_all([facility_one, facility_two])

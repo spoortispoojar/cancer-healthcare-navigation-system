@@ -57,3 +57,9 @@ class Facility(Base):
         nullable=False,
         server_default=text("'{}'::text[]")
     )
+
+    verified_support_services = Column(
+        ARRAY(Text),
+        nullable=False,
+        server_default=text("'{}'::text[]")
+    )

@@ -14,13 +14,12 @@ from app.service_mapping import map_support_services
 from app.recommendation import recommend_facilities
 from app.treatment_mapping import map_treatment_requirements
 
-
 router = APIRouter()
 
 
 def get_support_predictor():
     """
-    Load and return the actual trained ML prediction function.
+    Load and return the trained ML prediction function.
     """
 
     project_root = Path(__file__).resolve().parents[2]
@@ -99,14 +98,41 @@ def create_assessment(
         "required_services"
     ]
 
-    # 6. Find facilities with verified treatment services.
-    treatment_facilities = recommend_verified_facilities(
-        db=facility_db,
-        required_service_codes=required_treatment_services,
-        city=request.city,
-        patient_latitude=request.latitude,
-        patient_longitude=request.longitude
+    required_service_codes = required_treatment_services
+
+    unmapped_services = treatment_mapping.get(
+        "unmapped_services", []
     )
+
+    # 6. Recommend facilities only when the treatment mapping
+    # is complete and corresponding service codes are available.
+    if unmapped_services:
+        treatment_facilities = {
+            "status": "PARTIAL_SERVICE_MAPPING",
+            "results": [],
+            "message": (
+                "Some treatment requirements do not have "
+                "configured facility database service codes. "
+                "Treatment facility matching was withheld "
+                "to avoid incomplete recommendations."
+            )
+        }
+
+    elif not required_service_codes:
+        treatment_facilities = {
+            "status": "NO_REQUIRED_SERVICES",
+            "results": [],
+            "message": treatment_mapping["message"]
+        }
+
+    else:
+        treatment_facilities = recommend_verified_facilities(
+            db=facility_db,
+            required_service_codes=required_service_codes,
+            city=request.city,
+            patient_latitude=request.latitude,
+            patient_longitude=request.longitude
+        )
 
     # 7. Return both recommendation categories separately.
     return {
@@ -130,6 +156,8 @@ def create_assessment(
 
         "treatment_service_mapping": {
             "required_services": required_treatment_services,
+            "required_service_codes": required_service_codes,
+            "unmapped_services": unmapped_services,
             "message": treatment_mapping["message"]
         },
 

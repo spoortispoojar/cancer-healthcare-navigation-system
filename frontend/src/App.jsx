@@ -87,16 +87,70 @@ function App() {
   const [apiError, setApiError] = useState('')
   const [apiResult, setApiResult] = useState(null)
 
+  // Patient location for hospital distance calculation
+  const [patientLocation, setPatientLocation] = useState(null)
+  const [locationLoading, setLocationLoading] = useState(false)
+  const [locationMessage, setLocationMessage] = useState('')
+
   const updateField = (name, value) => {
     setFormData((previous) => ({
       ...previous,
       [name]: value,
     }))
-
     setErrors((previous) => ({
       ...previous,
       [name]: '',
     }))
+  }
+
+  // Get patient's current location using browser permission
+  const getCurrentLocation = () => {
+    if (!navigator.geolocation) {
+      setLocationMessage(
+        'Your browser does not support location access.'
+      )
+      return
+    }
+
+    setLocationLoading(true)
+    setLocationMessage('Requesting your location...')
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const latitude = position.coords.latitude
+        const longitude = position.coords.longitude
+
+        setPatientLocation({
+          latitude,
+          longitude
+        })
+
+        setLocationMessage(
+          'Location captured successfully!'
+        )
+
+        setLocationLoading(false)
+      },
+      (error) => {
+        let message = 'Unable to access your location.'
+
+        if (error.code === 1) {
+          message = 'Location permission was denied. You can continue without it.'
+        } else if (error.code === 2) {
+          message = 'Your location is currently unavailable.'
+        } else if (error.code === 3) {
+          message = 'Location request timed out. Please try again.'
+        }
+
+        setLocationMessage(message)
+        setLocationLoading(false)
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 60000
+      }
+    )
   }
 
   const startAssessment = () => {
@@ -208,14 +262,15 @@ function App() {
     try {
       const { city, age_years, ...patientFields } = formData
 
-      const payload = {
-        city: city.trim(),
-        patient: {
-          age_years: Number(age_years),
-          ...patientFields,
-        },
-      }
-
+  const payload = {
+    city: city.trim(),
+    patient: {
+      age_years: Number(age_years),
+      ...patientFields
+    },
+    latitude: patientLocation?.latitude ?? null,
+    longitude: patientLocation?.longitude ?? null
+  }
       const response = await fetch(API_URL, {
         method: 'POST',
         headers: {
@@ -500,7 +555,9 @@ function App() {
     const facilities = Array.isArray(apiResult.recommended_facilities)
       ? apiResult.recommended_facilities
       : []
-
+    const matchedFacilities = facilities.filter(
+      (facility) => Number(facility.match_count) > 0
+    )
     const services = Array.isArray(apiResult.support_services)
       ? apiResult.support_services
       : []
@@ -571,7 +628,7 @@ function App() {
             <div className="review-section">
               <h2>Recommended Healthcare Facilities</h2>
 
-              {facilities.length > 0 ? (
+              {matchedFacilities.length > 0 ? (
                 <>
                   <p className="review-note">
                     These facility records are provided by the project
@@ -579,7 +636,7 @@ function App() {
                     before making healthcare arrangements.
                   </p>
 
-                  {facilities.map((facility, index) => (
+                  {matchedFacilities.map((facility, index) => (
                     <div
                       className="result-facility"
                       key={facility.facility_id || index}
@@ -675,44 +732,66 @@ function App() {
       ? requiredTreatmentServices.join(", ")
       : "Not available"}
   </p>
-
   {treatmentFacilities.length > 0 ? (
     treatmentFacilities.map((facility, index) => (
-      <div className="result-facility" key={index}>
+      <div
+        className="result-facility"
+        key={facility.facility_id || index}
+      >
         <h3>
           {facility.facility_name ||
             facility.name ||
-            "Healthcare Facility"}
+            'Healthcare Facility'}
         </h3>
 
-        {Object.entries(facility).map(([key, value]) => {
-          if (
-            ["facility_name", "name"].includes(key) ||
-            value === null ||
-            value === undefined
-          ) {
-            return null
-          }
+        <p>
+          <strong>City:</strong>{' '}
+          {facility.city || 'Not available'}
+        </p>
 
-          const displayValue = Array.isArray(value)
-            ? value.join(", ")
-            : typeof value === "object"
-              ? JSON.stringify(value)
-              : String(value)
+        <p>
+          <strong>Address:</strong>{' '}
+          {facility.address || 'Not available'}
+        </p>
 
-          return (
-            <p key={key}>
-              <strong>{key.replace(/_/g, " ")}:</strong>{" "}
-              {displayValue}
-            </p>
-          )
-        })}
+        <div>
+          <strong>Treatment Services Matched:</strong>
+          <p>
+            {Array.isArray(facility.matched_services)
+              ? facility.matched_services.join(', ')
+              : facility.matched_services || 'Not available'}
+          </p>
+        </div>
+
+        <p>
+          <strong>Match Percentage:</strong>{' '}
+          {typeof facility.match_percentage === 'number'
+            ? `${facility.match_percentage.toFixed(2)}%`
+            : 'Not available'}
+        </p>
+
+        <p>
+          <strong>Verification Status:</strong>{' '}
+          {facility.verification_status || 'Not available'}
+        </p>
+
+        {typeof facility.distance_km === 'number' ? (
+          <p>
+            <strong>Distance from your location:</strong>{' '}
+            {facility.distance_km.toFixed(2)} km
+          </p>
+        ) : (
+          <p>
+            <strong>Distance:</strong>{' '}
+            Unavailable (location or facility coordinates not available)
+          </p>
+        )}
       </div>
     ))
   ) : (
     <p>
       {treatmentResult.message ||
-        "No verified treatment-specific facilities were found."}
+        'No verified treatment-specific facilities were found.'}
     </p>
   )}
 
@@ -800,6 +879,34 @@ function App() {
                 <span className="error-message">{errors.city}</span>
               )}
             </div>
+            <div className="form-group location-group">
+              <label>Current Location (Optional)</label>
+
+              <button
+                type="button"
+                className="back-button"
+                onClick={getCurrentLocation}
+                disabled={locationLoading}
+              >
+                {locationLoading
+                  ? 'Getting Location...'
+                  : patientLocation
+                    ? '✓ Location Captured'
+                    : '📍 Use My Current Location'}
+              </button>
+
+              {locationMessage && (
+                <p className="location-message">
+                  {locationMessage}
+                </p>
+              )}
+
+              <p className="form-description">
+                Share your location to calculate the distance
+                between you and recommended healthcare facilities.
+                You can also continue without sharing your location.
+              </p>
+           </div>
           </div>
         )
 

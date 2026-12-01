@@ -127,9 +127,11 @@ function App() {
           'Please enter a valid age between 1 and 120.'
       }
 
-      if (formData.city.trim().length < 2) {
+      const city = formData.city.trim()
+
+      if (!/^[A-Za-z][A-Za-z .'-]{1,99}$/.test(city)) {
         newErrors.city = 'Please enter a valid city name.'
-      }
+     }
     }
 
     if (step === 2) {
@@ -503,6 +505,15 @@ function App() {
       ? apiResult.support_services
       : []
 
+    const treatmentResult = apiResult.treatment_facility_recommendations || {}
+
+    const treatmentFacilities = Array.isArray(treatmentResult.results)
+      ? treatmentResult.results
+      : []
+
+    const requiredTreatmentServices =
+      apiResult.treatment_service_mapping?.required_services || []
+
     return (
       <main className="assessment-page">
         <div className="assessment-container results-container">
@@ -599,7 +610,13 @@ function App() {
 
                       <p>
                         <strong>Match Score:</strong>{' '}
-                        {facility.match_score ?? 'Not available'}
+                        {typeof facility.match_count === 'number' &&
+                        typeof facility.required_count === 'number' &&
+                        facility.required_count > 0
+                          ? (
+                              (facility.match_count / facility.required_count) * 100
+                            ).toFixed(2) + '%'
+                          : 'Not available'}
                       </p>
 
                       <p>
@@ -648,13 +665,70 @@ function App() {
               )}
             </div>
 
-            <div className="review-section">
-              <h2>Important Information</h2>
-              <p>
-                {apiResult.disclaimer ||
-                  'These are healthcare navigation suggestions, not medical diagnoses or treatment recommendations.'}
-              </p>
-            </div>
+
+<div className="review-section">
+  <h2>Treatment-Specific Facility Recommendations</h2>
+
+  <p>
+    <strong>Required Treatment Services:</strong>{" "}
+    {requiredTreatmentServices.length > 0
+      ? requiredTreatmentServices.join(", ")
+      : "Not available"}
+  </p>
+
+  {treatmentFacilities.length > 0 ? (
+    treatmentFacilities.map((facility, index) => (
+      <div className="result-facility" key={index}>
+        <h3>
+          {facility.facility_name ||
+            facility.name ||
+            "Healthcare Facility"}
+        </h3>
+
+        {Object.entries(facility).map(([key, value]) => {
+          if (
+            ["facility_name", "name"].includes(key) ||
+            value === null ||
+            value === undefined
+          ) {
+            return null
+          }
+
+          const displayValue = Array.isArray(value)
+            ? value.join(", ")
+            : typeof value === "object"
+              ? JSON.stringify(value)
+              : String(value)
+
+          return (
+            <p key={key}>
+              <strong>{key.replace(/_/g, " ")}:</strong>{" "}
+              {displayValue}
+            </p>
+          )
+        })}
+      </div>
+    ))
+  ) : (
+    <p>
+      {treatmentResult.message ||
+        "No verified treatment-specific facilities were found."}
+    </p>
+  )}
+
+  <p className="review-note">
+    Only facilities with verified treatment-service mappings
+    are included in these recommendations.
+  </p>
+</div>
+
+<div className="review-section">
+  <h2>Important Information</h2>
+  <p>
+    {apiResult.disclaimer ||
+      "These are healthcare navigation suggestions, not medical diagnoses or treatment recommendations."}
+  </p>
+</div>
 
             <p className="review-note">
               {apiResult.message || ''}

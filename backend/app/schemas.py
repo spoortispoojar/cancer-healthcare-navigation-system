@@ -9,6 +9,7 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+import re
 
 
 class PatientMLInput(BaseModel):
@@ -224,19 +225,22 @@ class AssessmentRequest(BaseModel):
         if not cleaned_city:
             raise ValueError("City cannot be empty.")
 
+        if not re.fullmatch(r"[A-Za-z][A-Za-z .'-]{1,99}", cleaned_city):
+            raise ValueError("Please enter a valid city name.")
+
         return cleaned_city
 
-    @field_validator("latitude", "longitude", mode="before")
-    @classmethod
-    def reject_boolean_coordinates(cls, value):
-        if isinstance(value, bool):
-            raise ValueError("Coordinates must be valid numbers.")
-        return value
+        @field_validator("latitude", "longitude", mode="before")
+        @classmethod
+        def reject_boolean_coordinates(cls, value):
+            if isinstance(value, bool):
+                raise ValueError("Coordinates must be valid numbers.")
+            return value
 
-    @model_validator(mode="after")
-    def validate_coordinate_pair(self):
-        if (self.latitude is None) != (self.longitude is None):
-            raise ValueError(
-                "Both latitude and longitude must be provided together."
-            )
-        return self
+        @model_validator(mode="after")
+        def validate_coordinate_pair(self):
+            if (self.latitude is None) != (self.longitude is None):
+                raise ValueError(
+                    "Both latitude and longitude must be provided together."
+                )
+            return self

@@ -51,6 +51,11 @@ class HealthcareService(FacilityBase):
     service_name: Mapped[str] = mapped_column(String(150), nullable=False)
     description: Mapped[str | None] = mapped_column(Text)
 
+    service_category: Mapped[str | None] = mapped_column(String(50))
+    cancer_applicability: Mapped[str | None] = mapped_column(
+        String(20), default="Both"
+    )
+
     facilities: Mapped[list["FacilityService"]] = relationship(
         back_populates="service"
     )

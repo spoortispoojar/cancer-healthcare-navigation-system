@@ -1,4 +1,3 @@
-
 import { useState } from 'react'
 import './App.css'
 
@@ -73,7 +72,7 @@ const initialForm = {
   symptom_frequency: '',
   needs_caregiver_support: '',
   has_transport_to_hospital: '',
-  ...Object.fromEntries(symptoms.map((symptom) => [symptom, 0])),
+  ...Object.fromEntries(symptoms.map((s) => [s, 0])),
 }
 
 function App() {
@@ -87,28 +86,18 @@ function App() {
   const [apiError, setApiError] = useState('')
   const [apiResult, setApiResult] = useState(null)
 
-  // Patient location for hospital distance calculation
   const [patientLocation, setPatientLocation] = useState(null)
   const [locationLoading, setLocationLoading] = useState(false)
   const [locationMessage, setLocationMessage] = useState('')
 
   const updateField = (name, value) => {
-    setFormData((previous) => ({
-      ...previous,
-      [name]: value,
-    }))
-    setErrors((previous) => ({
-      ...previous,
-      [name]: '',
-    }))
+    setFormData((prev) => ({ ...prev, [name]: value }))
+    setErrors((prev) => ({ ...prev, [name]: '' }))
   }
 
-  // Get patient's current location using browser permission
   const getCurrentLocation = () => {
     if (!navigator.geolocation) {
-      setLocationMessage(
-        'Your browser does not support location access.'
-      )
+      setLocationMessage('Your browser does not support location access.')
       return
     }
 
@@ -117,25 +106,18 @@ function App() {
 
     navigator.geolocation.getCurrentPosition(
       (position) => {
-        const latitude = position.coords.latitude
-        const longitude = position.coords.longitude
-
         setPatientLocation({
-          latitude,
-          longitude
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
         })
-
-        setLocationMessage(
-          'Location captured successfully!'
-        )
-
+        setLocationMessage('Location captured successfully!')
         setLocationLoading(false)
       },
       (error) => {
         let message = 'Unable to access your location.'
 
         if (error.code === 1) {
-          message = 'Location permission was denied. You can continue without it.'
+          message = 'Location permission denied. You can continue without it.'
         } else if (error.code === 2) {
           message = 'Your location is currently unavailable.'
         } else if (error.code === 3) {
@@ -148,7 +130,7 @@ function App() {
       {
         enableHighAccuracy: true,
         timeout: 10000,
-        maximumAge: 60000
+        maximumAge: 60000,
       }
     )
   }
@@ -161,15 +143,14 @@ function App() {
     setApiResult(null)
   }
 
-  const goHome = () => {
-    setPage('home')
-  }
+  const goHome = () => setPage('home')
 
   const validateStep = () => {
     const newErrors = {}
 
     if (step === 1) {
       const age = Number(formData.age_years)
+      const city = formData.city.trim()
 
       if (
         !formData.age_years ||
@@ -177,15 +158,12 @@ function App() {
         age < 1 ||
         age > 120
       ) {
-        newErrors.age_years =
-          'Please enter a valid age between 1 and 120.'
+        newErrors.age_years = 'Enter a valid age between 1 and 120.'
       }
-
-      const city = formData.city.trim()
 
       if (!/^[A-Za-z][A-Za-z .'-]{1,99}$/.test(city)) {
         newErrors.city = 'Please enter a valid city name.'
-     }
+      }
     }
 
     if (step === 2) {
@@ -199,36 +177,30 @@ function App() {
     }
 
     if (step === 3 && !formData.current_treatment) {
-      newErrors.current_treatment =
-        'Please select the current treatment.'
+      newErrors.current_treatment = 'Please select the current treatment.'
     }
 
     if (step === 4) {
       if (!formData.symptom_severity) {
-        newErrors.symptom_severity =
-          'Please select symptom severity.'
+        newErrors.symptom_severity = 'Please select symptom severity.'
       }
 
       if (!formData.symptom_duration) {
-        newErrors.symptom_duration =
-          'Please select symptom duration.'
+        newErrors.symptom_duration = 'Please select symptom duration.'
       }
 
       if (!formData.symptom_frequency) {
-        newErrors.symptom_frequency =
-          'Please select symptom frequency.'
+        newErrors.symptom_frequency = 'Please select symptom frequency.'
       }
     }
 
     if (step === 6) {
       if (!formData.needs_caregiver_support) {
-        newErrors.needs_caregiver_support =
-          'Please select an option.'
+        newErrors.needs_caregiver_support = 'Please select an option.'
       }
 
       if (!formData.has_transport_to_hospital) {
-        newErrors.has_transport_to_hospital =
-          'Please select an option.'
+        newErrors.has_transport_to_hospital = 'Please select an option.'
       }
     }
 
@@ -238,18 +210,16 @@ function App() {
 
   const nextStep = () => {
     if (!validateStep()) return
-
-    setStep((previous) => Math.min(previous + 1, 7))
+    setStep((prev) => Math.min(prev + 1, 7))
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   const previousStep = () => {
     setErrors({})
-    setStep((previous) => Math.max(previous - 1, 1))
+    setStep((prev) => Math.max(prev - 1, 1))
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  // Submit assessment to FastAPI backend
   const handleSubmit = async (event) => {
     event.preventDefault()
 
@@ -262,15 +232,16 @@ function App() {
     try {
       const { city, age_years, ...patientFields } = formData
 
-  const payload = {
-    city: city.trim(),
-    patient: {
-      age_years: Number(age_years),
-      ...patientFields
-    },
-    latitude: patientLocation?.latitude ?? null,
-    longitude: patientLocation?.longitude ?? null
-  }
+      const payload = {
+        city: city.trim(),
+        patient: {
+          age_years: Number(age_years),
+          ...patientFields,
+        },
+        latitude: patientLocation?.latitude ?? null,
+        longitude: patientLocation?.longitude ?? null,
+      }
+
       const response = await fetch(API_URL, {
         method: 'POST',
         headers: {
@@ -282,32 +253,24 @@ function App() {
       const result = await response.json()
 
       if (!response.ok) {
-        const errorMessage =
+        const message =
           typeof result.detail === 'string'
             ? result.detail
             : JSON.stringify(result.detail || result)
 
-        throw new Error(
-          errorMessage || 'Assessment submission failed.'
-        )
+        throw new Error(message || 'Assessment submission failed.')
       }
 
       console.log('API response:', result)
-      console.log(
-        'Recommended facilities:',
-        result.recommended_facilities
-      )
 
       setApiResult(result)
       setSubmitted(true)
-
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch (error) {
       console.error('Assessment API error:', error)
-
       setApiError(
         error.message ||
-          'Unable to connect to the backend. Please check that the backend server is running.'
+          'Unable to connect to the backend. Check that the backend server is running.'
       )
     } finally {
       setLoading(false)
@@ -326,6 +289,8 @@ function App() {
     setLoading(false)
     setApiError('')
     setApiResult(null)
+    setPatientLocation(null)
+    setLocationMessage('')
     setPage('assessment')
   }
 
@@ -336,11 +301,10 @@ function App() {
       <select
         id={name}
         value={formData[name]}
-        onChange={(event) => updateField(name, event.target.value)}
+        onChange={(e) => updateField(name, e.target.value)}
         className={errors[name] ? 'input-error' : ''}
       >
         <option value="">{placeholder}</option>
-
         {options.map((option) => (
           <option key={option} value={option}>
             {option}
@@ -371,11 +335,8 @@ function App() {
               name={name}
               value={option}
               checked={formData[name] === option}
-              onChange={(event) =>
-                updateField(name, event.target.value)
-              }
+              onChange={(e) => updateField(name, e.target.value)}
             />
-
             <span>{option}</span>
           </label>
         ))}
@@ -387,7 +348,6 @@ function App() {
     </div>
   )
 
-  // Homepage
   const renderHome = () => (
     <>
       <section className="hero-section">
@@ -407,7 +367,7 @@ function App() {
           </p>
 
           <button className="primary-button" onClick={startAssessment}>
-            Start Assessment <span>→</span>
+            Start Assessment →
           </button>
 
           <p className="disclaimer">
@@ -420,9 +380,7 @@ function App() {
           <div className="medical-circle">
             <div className="medical-icon">✚</div>
             <span className="circle-text">CarePath</span>
-            <span className="circle-subtext">
-              Healthcare Navigation
-            </span>
+            <span className="circle-subtext">Healthcare Navigation</span>
           </div>
         </div>
       </section>
@@ -438,9 +396,7 @@ function App() {
           <div className="feature-card">
             <div className="feature-icon">♡</div>
             <h3>Guided Assessment</h3>
-            <p>
-              Share your healthcare information through a simple assessment.
-            </p>
+            <p>Share your healthcare information through a simple assessment.</p>
           </div>
 
           <div className="feature-card">
@@ -453,7 +409,8 @@ function App() {
             <div className="feature-icon">✚</div>
             <h3>Facility Recommendations</h3>
             <p>
-              Find facilities based on your treatment and location needs.
+              Find healthcare facilities based on your personalized support
+              requirements.
             </p>
           </div>
         </div>
@@ -461,86 +418,48 @@ function App() {
     </>
   )
 
-  // Review assessment information
   const renderReview = () => (
     <div className="review-list">
-      <div className="review-section">
-        <div className="review-heading">
-          <h3>Patient Information</h3>
-          <button type="button" onClick={() => setStep(1)}>
-            Edit
-          </button>
-        </div>
-        <p><strong>Age:</strong> {formData.age_years} years</p>
-        <p><strong>City:</strong> {formData.city}</p>
-      </div>
+      {[
+        ['Patient Information', 1, [
+          ['Age', `${formData.age_years} years`],
+          ['City', formData.city],
+        ]],
+        ['Cancer Information', 2, [
+          ['Cancer Type', formData.cancer_type],
+          ['Cancer Stage', formData.cancer_stage],
+        ]],
+        ['Treatment Information', 3, [
+          ['Current Treatment', formData.current_treatment],
+        ]],
+        ['Symptom Details', 4, [
+          ['Severity', formData.symptom_severity],
+          ['Duration', formData.symptom_duration],
+          ['Frequency', formData.symptom_frequency],
+        ]],
+        ['Symptoms Checklist', 5, [
+          ['Selected Symptoms', selectedSymptoms.join(', ') || 'None'],
+        ]],
+        ['Support Requirements', 6, [
+          ['Caregiver Support', formData.needs_caregiver_support],
+          ['Hospital Transport', formData.has_transport_to_hospital],
+        ]],
+      ].map(([heading, targetStep, fields]) => (
+        <div className="review-section" key={heading}>
+          <div className="review-heading">
+            <h3>{heading}</h3>
+            <button type="button" onClick={() => setStep(targetStep)}>
+              Edit
+            </button>
+          </div>
 
-      <div className="review-section">
-        <div className="review-heading">
-          <h3>Cancer Information</h3>
-          <button type="button" onClick={() => setStep(2)}>
-            Edit
-          </button>
+          {fields.map(([label, value]) => (
+            <p key={label}>
+              <strong>{label}:</strong> {value}
+            </p>
+          ))}
         </div>
-        <p><strong>Cancer Type:</strong> {formData.cancer_type}</p>
-        <p><strong>Cancer Stage:</strong> {formData.cancer_stage}</p>
-      </div>
-
-      <div className="review-section">
-        <div className="review-heading">
-          <h3>Treatment Information</h3>
-          <button type="button" onClick={() => setStep(3)}>
-            Edit
-          </button>
-        </div>
-        <p>
-          <strong>Current Treatment:</strong>{' '}
-          {formData.current_treatment}
-        </p>
-      </div>
-
-      <div className="review-section">
-        <div className="review-heading">
-          <h3>Symptom Details</h3>
-          <button type="button" onClick={() => setStep(4)}>
-            Edit
-          </button>
-        </div>
-        <p><strong>Severity:</strong> {formData.symptom_severity}</p>
-        <p><strong>Duration:</strong> {formData.symptom_duration}</p>
-        <p><strong>Frequency:</strong> {formData.symptom_frequency}</p>
-      </div>
-
-      <div className="review-section">
-        <div className="review-heading">
-          <h3>Symptoms Checklist</h3>
-          <button type="button" onClick={() => setStep(5)}>
-            Edit
-          </button>
-        </div>
-        <p>
-          {selectedSymptoms.length > 0
-            ? selectedSymptoms.join(', ')
-            : 'No symptoms selected.'}
-        </p>
-      </div>
-
-      <div className="review-section">
-        <div className="review-heading">
-          <h3>Support Requirements</h3>
-          <button type="button" onClick={() => setStep(6)}>
-            Edit
-          </button>
-        </div>
-        <p>
-          <strong>Caregiver Support:</strong>{' '}
-          {formData.needs_caregiver_support}
-        </p>
-        <p>
-          <strong>Hospital Transport:</strong>{' '}
-          {formData.has_transport_to_hospital}
-        </p>
-      </div>
+      ))}
 
       <p className="review-note">
         Please check your information before completing the assessment.
@@ -548,26 +467,126 @@ function App() {
     </div>
   )
 
-  // Results received from backend
+  // Helper functions for displaying backend facility results.
+  const getFacilityName = (facility) =>
+    facility.facility_name || facility.name || 'Healthcare Facility'
+
+  const getMatchedSupportServices = (facility) => {
+    const services = facility.matched_support_services || []
+
+    if (!Array.isArray(services)) return []
+
+    return services
+      .map((item) =>
+        typeof item === 'string'
+          ? item
+          : item.service_name || item.service || item.name || ''
+      )
+      .filter(Boolean)
+  }
+
+  const getMatchPercentage = (facility) => {
+    if (typeof facility.match_percentage === 'number') {
+      return facility.match_percentage
+    }
+
+    if (
+      typeof facility.match_count === 'number' &&
+      typeof facility.required_count === 'number' &&
+      facility.required_count > 0
+    ) {
+      return (facility.match_count / facility.required_count) * 100
+    }
+
+    return null
+  }
+
+  const renderFacilityCard = (facility, index, type) => {
+    const matchedServices = getMatchedSupportServices(facility)
+    const percentage = getMatchPercentage(facility)
+
+    return (
+      <div
+        className="result-facility"
+        key={facility.facility_id || index}
+      >
+        <h3>{getFacilityName(facility)}</h3>
+
+        <p>
+          <strong>City:</strong> {facility.city || 'Not available'}
+        </p>
+
+        <p>
+          <strong>Address:</strong> {facility.address || 'Not available'}
+        </p>
+
+        {type === 'support' && (
+          <>
+            {matchedServices.length > 0 && (
+              <div className="matched-services">
+                <strong>Matched Support Services:</strong>
+                <ul>
+                  {matchedServices.map((service, i) => (
+                    <li key={i}>{service}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {percentage !== null && (
+              <p>
+                <strong>Match Percentage:</strong>{' '}
+                {percentage.toFixed(2)}%
+              </p>
+            )}
+
+            <p>
+              <strong>Verification Status:</strong>{' '}
+              {facility.verification_status ||
+                'Verified mapping returned by backend'}
+            </p>
+          </>
+        )}
+
+        {typeof facility.distance_km === 'number' && (
+          <p>
+            <strong>Distance:</strong> {facility.distance_km.toFixed(2)} km
+          </p>
+        )}
+      </div>
+    )
+  }
+
   const renderResults = () => {
     if (!apiResult) return null
 
-    const facilities = Array.isArray(apiResult.recommended_facilities)
-      ? apiResult.recommended_facilities
+    const supportResult =
+      apiResult.support_facility_recommendations || {}
+
+    const supportFacilities = Array.isArray(supportResult.results)
+      ? supportResult.results
       : []
-    const matchedFacilities = facilities
+
     const services = Array.isArray(apiResult.support_services)
       ? apiResult.support_services
       : []
 
-    const treatmentResult = apiResult.treatment_facility_recommendations || {}
+    // Collect all support services matched by recommended facilities.
+    const matchedServiceNames = new Set(
+      supportFacilities
+        .flatMap((facility) => getMatchedSupportServices(facility))
+        .map((service) =>
+          service.toLowerCase().replace(/[^a-z0-9]/g, '')
+        )
+    )
 
-    const treatmentFacilities = Array.isArray(treatmentResult.results)
-      ? treatmentResult.results
-      : []
+    const isServiceMatched = (serviceName) => {
+      const normalizedName = serviceName
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '')
 
-    const requiredTreatmentServices =
-      apiResult.treatment_service_mapping?.required_services || []
+      return matchedServiceNames.has(normalizedName)
+    }
 
     return (
       <main className="assessment-page">
@@ -579,279 +598,183 @@ function App() {
 
             <p className="assessment-description">
               Your information has been processed successfully.
-              Here are the healthcare navigation results returned by CarePath.
+              Here are your personalized healthcare navigation results.
             </p>
 
+            {/* PATIENT SUMMARY */}
             <div className="review-section">
               <h2>Patient Summary</h2>
+
               <p>
                 <strong>Cancer Type:</strong>{' '}
-                {apiResult.patient_summary?.cancer_type}
+                {apiResult.patient_summary?.cancer_type ||
+                  formData.cancer_type}
               </p>
+
+              <p>
+                <strong>Current Treatment:</strong>{' '}
+                {apiResult.patient_summary?.current_treatment ||
+                  formData.current_treatment}
+              </p>
+
               <p>
                 <strong>City:</strong>{' '}
-                {apiResult.patient_summary?.city}
+                {apiResult.patient_summary?.city || formData.city}
               </p>
             </div>
 
+            {/* ML SUPPORT REQUIREMENT */}
             <div className="review-section">
               <h2>Healthcare Support Requirement</h2>
-              <h3>
+
+              <h3 className="support-level">
                 {apiResult.support_requirement || 'Not available'}
               </h3>
+
               <p>
                 {apiResult.coordination_guidance ||
                   'No coordination guidance was returned.'}
               </p>
             </div>
 
+            {/* REQUIRED SUPPORT SERVICES */}
             <div className="review-section">
               <h2>Required Healthcare Support Services</h2>
 
               {services.length > 0 ? (
-                services.map((item, index) => (
-                  <div className="result-service" key={index}>
-                    <h3>{item.service || 'Support service'}</h3>
-                    <p>{item.reason || ''}</p>
-                  </div>
-                ))
-              ) : (
-                <p>
-                  No additional support services were identified
-                  from the submitted information.
-                </p>
-              )}
-            </div>
+                services.map((item, index) => {
+                  const originalServiceName =
+                    item.service || 'Support service'
 
-            <div className="review-section">
-              <h2>Recommended Healthcare Facilities</h2>
+                  const normalizedName = originalServiceName
+                    .toLowerCase()
+                    .replace(/[^a-z0-9]/g, '')
 
-              {matchedFacilities.length > 0 ? (
-                <>
-                  <p className="review-note">
-                    These facility records are provided by the project
-                    database. Please independently verify facility details
-                    before making healthcare arrangements.
-                  </p>
+                  const isGeneralGuidance = [
+                    'generalsymptomsupportinformation',
+                    'generalsymptomguidance',
+                  ].includes(normalizedName)
 
-                  {matchedFacilities.map((facility, index) => (
-                    <div
-                      className="result-facility"
-                      key={facility.facility_id || index}
-                    >
-                      <h3>
-                        {facility.facility_name || 'Healthcare Facility'}
-                      </h3>
+                  const isNavigationOnly = [
+                    'caregiversupport',
+                    'transportationassistance',
+                  ].includes(normalizedName)
 
-                      <p>
-                        <strong>City:</strong>{' '}
-                        {facility.city || 'Not available'}
-                      </p>
+                  const isInformational =
+                    isGeneralGuidance || isNavigationOnly
 
-                      <p>
-                        <strong>Address:</strong>{' '}
-                        {facility.address || 'Not available'}
-                      </p>
+                  const serviceName = isGeneralGuidance
+                    ? 'General Symptom Guidance'
+                    : originalServiceName
 
-                      <p>
-                        <strong>Contact:</strong>{' '}
-                        {facility.contact_number || 'Not available'}
-                      </p>
+                  const matched = isServiceMatched(originalServiceName)
 
-                      <p>
-                        <strong>Facility Type:</strong>{' '}
-                        {facility.facility_type || 'Not available'}
-                      </p>
+                  return (
+                    <div className="result-service" key={index}>
+                      <div className="service-heading">
+                        <h3>{serviceName}</h3>
 
-                      {facility.verification_status ===
-                      'GENERAL_LISTING_NOT_SERVICE_VERIFIED' ? (
-                        <p>
-                          <strong>Listing Status:</strong>{' '}
-                          General oncology facility listing.
-                          Support services are not independently verified.
+                        <span
+                          className={`service-status ${
+                            isInformational
+                              ? 'guidance'
+                              : matched
+                                ? 'matched'
+                                : 'unmatched'
+                          }`}
+                        >
+                          {isGeneralGuidance
+                            ? 'General guidance — no facility mapping required'
+                            : isNavigationOnly
+                              ? 'Navigation-only support — no facility mapping required'
+                              : matched
+                                ? '✓ Facility match found'
+                                : 'No facility match'}
+                        </span>
+                      </div>
+
+                      <p>{item.reason || ''}</p>
+
+                      {!matched && !isInformational && (
+                        <p className="unmatched-message">
+                          This support requirement was identified, but no
+                          corresponding facility mapping is currently available
+                          in our database. Please contact a healthcare facility
+                          directly to enquire about this service.
                         </p>
-                      ) : (
-                        <p>
-                          <strong>Match Score:</strong>{' '}
-                          {typeof facility.match_count === 'number' &&
-                          typeof facility.required_count === 'number' &&
-                          facility.required_count > 0
-                            ? (
-                                (facility.match_count / facility.required_count) * 100
-                              ).toFixed(2) + '%'
-                            : 'Not available'}
-                            </p>
-                      )}
-
-                      {facility.verification_status !==
-                      'GENERAL_LISTING_NOT_SERVICE_VERIFIED' && (
-                        <p>
-                          <strong>Why this facility matched:</strong>{' '}
-                          {facility.match_explanation || 'No explanation provided.'}
-                          </p>
-                      )}
-
-                      {Array.isArray(facility.matched_support_services) &&
-                        facility.matched_support_services.length > 0 && (
-                          <div>
-                            <strong>Matched Support Services:</strong>
-                            <ul>
-                              {facility.matched_support_services.map(
-                                (service, i) => (
-                                  <li key={i}>{service}</li>
-                                )
-                              )}
-                            </ul>
-                          </div>
-                        )}
-
-
-                      {facility.verification_status !==
-                        'GENERAL_LISTING_NOT_SERVICE_VERIFIED' &&
-                      Array.isArray(facility.unmatched_support_services) &&
-                      facility.unmatched_support_services.length > 0 && (
-                        <div>
-                          <strong>Services not matched:</strong>
-                          <ul>
-                            {facility.unmatched_support_services.map((service, i) => (
-                              <li key={i}>{service}</li>
-                            ))}
-                          </ul>
-                        </div>
                       )}
                     </div>
-                  ))}
-                </>
+                  )
+                })
+              ) : (
+                <p>No additional support services were identified.</p>
+              )}
+            </div>
+
+            {/* VERIFIED SUPPORT FACILITY MATCHES */}
+            <div className="review-section">
+              <h2>Recommended Healthcare Support Facilities</h2>
+
+              <p className="review-note">
+                Facilities displayed here have matching support-service
+                mappings in the project database. Match percentage
+                represents service coverage, not clinical quality.
+              </p>
+
+              {supportFacilities.length > 0 ? (
+                supportFacilities.map((facility, index) =>
+                  renderFacilityCard(facility, index, 'support')
+                )
               ) : (
                 <p>
-                  No matching facilities were found in{' '}
-                  {apiResult.patient_summary?.city || 'the selected city'}.
-                  You may try another city or contact a healthcare provider
-                  for further assistance.
+                  {supportResult.message ||
+                    'No verified support-facility matches were found for the required services in this city.'}
                 </p>
               )}
             </div>
 
+            {/* DISCLAIMER */}
+            <div className="review-section">
+              <h2>Important Information</h2>
 
-<div className="review-section">
-  <h2>Treatment-Specific Facility Recommendations</h2>
+              <p>
+                {apiResult.disclaimer ||
+                  'These are healthcare navigation suggestions, not medical diagnoses or emergency triage decisions.'}
+              </p>
+            </div>
 
-  <p>
-    <strong>Required Treatment Services:</strong>{" "}
-    {requiredTreatmentServices.length > 0
-      ? requiredTreatmentServices.join(", ")
-      : "Not available"}
-  </p>
-  {treatmentFacilities.length > 0 ? (
-    treatmentFacilities.map((facility, index) => (
-      <div
-        className="result-facility"
-        key={facility.facility_id || index}
-      >
-        <h3>
-          {facility.facility_name ||
-            facility.name ||
-            'Healthcare Facility'}
-        </h3>
+            <div className="result-actions">
+              <button
+                className="primary-button"
+                onClick={restartAssessment}
+              >
+                Start Again
+              </button>
 
-        <p>
-          <strong>City:</strong>{' '}
-          {facility.city || 'Not available'}
-        </p>
-
-        <p>
-          <strong>Address:</strong>{' '}
-          {facility.address || 'Not available'}
-        </p>
-
-        <div>
-          <strong>Treatment Services Matched:</strong>
-          <p>
-            {Array.isArray(facility.matched_services)
-              ? facility.matched_services.join(', ')
-              : facility.matched_services || 'Not available'}
-          </p>
-        </div>
-
-        <p>
-          <strong>Match Percentage:</strong>{' '}
-          {typeof facility.match_percentage === 'number'
-            ? `${facility.match_percentage.toFixed(2)}%`
-            : 'Not available'}
-        </p>
-
-        <p>
-          <strong>Verification Status:</strong>{' '}
-          {facility.verification_status || 'Not available'}
-        </p>
-
-        {typeof facility.distance_km === 'number' ? (
-          <p>
-            <strong>Distance from your location:</strong>{' '}
-            {facility.distance_km.toFixed(2)} km
-          </p>
-        ) : (
-          <p>
-            <strong>Distance:</strong>{' '}
-            Unavailable (location or facility coordinates not available)
-          </p>
-        )}
-      </div>
-    ))
-  ) : (
-    <p>
-      {treatmentResult.message ||
-        'No verified treatment-specific facilities were found.'}
-    </p>
-  )}
-
-  <p className="review-note">
-    Only facilities with verified treatment-service mappings
-    are included in these recommendations.
-  </p>
-</div>
-
-<div className="review-section">
-  <h2>Important Information</h2>
-  <p>
-    {apiResult.disclaimer ||
-      "These are healthcare navigation suggestions, not medical diagnoses or treatment recommendations."}
-  </p>
-</div>
-
-            <p className="review-note">
-              {apiResult.message || ''}
-            </p>
-
-            <button
-              className="primary-button"
-              onClick={restartAssessment}
-            >
-              Start Again
-            </button>
-
-            <button className="back-button" onClick={goHome}>
-              Back to Home
-            </button>
+              <button className="back-button" onClick={goHome}>
+                Back to Home
+              </button>
+            </div>
           </div>
         </div>
       </main>
     )
   }
 
-  // Seven assessment steps
   const renderAssessmentStep = () => {
     switch (step) {
       case 1:
         return (
           <div className="assessment-form">
             <h2>Patient Information</h2>
+
             <p className="form-description">
               Let's start with some basic information.
             </p>
 
             <div className="form-group">
               <label htmlFor="age_years">Age (in years) *</label>
+
               <input
                 id="age_years"
                 type="number"
@@ -859,20 +782,18 @@ function App() {
                 max="120"
                 placeholder="Enter your age"
                 value={formData.age_years}
-                onChange={(event) =>
-                  updateField('age_years', event.target.value)
-                }
+                onChange={(e) => updateField('age_years', e.target.value)}
                 className={errors.age_years ? 'input-error' : ''}
               />
+
               {errors.age_years && (
-                <span className="error-message">
-                  {errors.age_years}
-                </span>
+                <span className="error-message">{errors.age_years}</span>
               )}
             </div>
 
             <div className="form-group">
               <label htmlFor="city">City *</label>
+
               <input
                 id="city"
                 type="text"
@@ -880,15 +801,15 @@ function App() {
                 maxLength="100"
                 placeholder="Enter your city"
                 value={formData.city}
-                onChange={(event) =>
-                  updateField('city', event.target.value)
-                }
+                onChange={(e) => updateField('city', e.target.value)}
                 className={errors.city ? 'input-error' : ''}
               />
+
               {errors.city && (
                 <span className="error-message">{errors.city}</span>
               )}
             </div>
+
             <div className="form-group location-group">
               <label>Current Location (Optional)</label>
 
@@ -906,17 +827,15 @@ function App() {
               </button>
 
               {locationMessage && (
-                <p className="location-message">
-                  {locationMessage}
-                </p>
+                <p className="location-message">{locationMessage}</p>
               )}
 
               <p className="form-description">
-                Share your location to calculate the distance
-                between you and recommended healthcare facilities.
-                You can also continue without sharing your location.
+                Share your location to calculate the distance between you
+                and recommended healthcare facilities. You can continue
+                without sharing your location.
               </p>
-           </div>
+            </div>
           </div>
         )
 
@@ -924,6 +843,7 @@ function App() {
         return (
           <div className="assessment-form">
             <h2>Cancer Information</h2>
+
             <p className="form-description">
               Please provide the cancer-related information.
             </p>
@@ -948,6 +868,7 @@ function App() {
         return (
           <div className="assessment-form">
             <h2>Treatment Information</h2>
+
             <p className="form-description">
               Select the treatment that applies to you.
             </p>
@@ -965,6 +886,7 @@ function App() {
         return (
           <div className="assessment-form">
             <h2>Symptom Details</h2>
+
             <p className="form-description">
               Tell us about the severity, duration and frequency of symptoms.
             </p>
@@ -1009,9 +931,10 @@ function App() {
         return (
           <div className="assessment-form">
             <h2>Symptoms Checklist</h2>
+
             <p className="form-description">
-              Select all symptoms that are currently present. You can leave
-              all options unselected if none apply.
+              Select all symptoms that are currently present. Leave
+              unselected if none apply.
             </p>
 
             <div className="symptom-grid">
@@ -1025,13 +948,11 @@ function App() {
                   <input
                     type="checkbox"
                     checked={formData[symptom] === 1}
-                    onChange={(event) =>
-                      updateField(
-                        symptom,
-                        event.target.checked ? 1 : 0
-                      )
+                    onChange={(e) =>
+                      updateField(symptom, e.target.checked ? 1 : 0)
                     }
                   />
+
                   <span>{symptom}</span>
                 </label>
               ))}
@@ -1047,6 +968,7 @@ function App() {
         return (
           <div className="assessment-form">
             <h2>Support Requirements</h2>
+
             <p className="form-description">
               Tell us about the additional support you may need.
             </p>
@@ -1069,9 +991,11 @@ function App() {
         return (
           <div className="assessment-form">
             <h2>Review Your Information</h2>
+
             <p className="form-description">
               Please review all the information before submitting.
             </p>
+
             {renderReview()}
           </div>
         )
@@ -1093,9 +1017,21 @@ function App() {
           <button className="nav-link" onClick={goHome}>
             Home
           </button>
-          <button className="nav-link" onClick={goHome}>
+
+          <button
+            className="nav-link"
+            onClick={() => {
+              setPage('home')
+              setTimeout(() => {
+                document.getElementById('about')?.scrollIntoView({
+                  behavior: 'smooth',
+                })
+              }, 0)
+            }}
+          >
             About
           </button>
+
           <button className="nav-button" onClick={startAssessment}>
             Get Started
           </button>
@@ -1112,10 +1048,12 @@ function App() {
             ) : (
               <>
                 <span className="eyebrow">CAREPATH ASSESSMENT</span>
+
                 <h1>Patient Assessment</h1>
+
                 <p className="assessment-description">
-                  Please provide your information to help us understand your
-                  healthcare support requirements.
+                  Please provide your information to help us understand
+                  your healthcare support requirements.
                 </p>
 
                 <div className="progress-info">
@@ -1151,6 +1089,7 @@ function App() {
                   {apiError && (
                     <div className="error-message api-error">
                       <strong>Submission failed:</strong> {apiError}
+
                       <p>
                         Please check that your backend server is running
                         and try again.
@@ -1180,10 +1119,7 @@ function App() {
                     )}
 
                     {step < 7 ? (
-                      <button
-                        type="submit"
-                        className="primary-button"
-                      >
+                      <button type="submit" className="primary-button">
                         Next →
                       </button>
                     ) : (

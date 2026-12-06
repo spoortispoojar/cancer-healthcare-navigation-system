@@ -6,29 +6,26 @@ from app.service_mapping import map_support_services, SYMPTOM_FEATURES
 
 @pytest.fixture
 def valid_patient_data():
-    """Create a complete patient profile with no reported symptoms."""
-
-    data = {
+    patient_data = {
         "cancer_type": "Breast Cancer",
-        "age_years": 45,
-        "cancer_stage": "Stage II",
-        "current_treatment": "Chemotherapy",
-        "symptom_severity": "Mild",
-        "symptom_duration": "1-4 weeks",
-        "symptom_frequency": "Occasionally",
         "needs_caregiver_support": "No",
-        "has_transport_to_hospital": "Yes",
+        "has_transport_to_hospital": "Yes"
     }
 
-    # All 26 symptoms are initially absent.
     for symptom in SYMPTOM_FEATURES:
-        data[symptom] = 0
+        patient_data[symptom] = 0
 
-    return data
+    return patient_data
+
+
+def get_service_codes(result):
+    return [
+        service["service_code"]
+        for service in result["services"]
+    ]
 
 
 def get_service_names(result):
-    """Extract service names from the mapping response."""
     return [
         service["service"]
         for service in result["services"]
@@ -41,9 +38,7 @@ def test_no_specific_support_services(valid_patient_data):
         "Low"
     )
 
-    assert result["support_requirement"] == "Low"
     assert result["services"] == []
-    assert "coordination_guidance" in result
 
 
 def test_psychological_support_mapping(valid_patient_data):
@@ -54,7 +49,10 @@ def test_psychological_support_mapping(valid_patient_data):
         "Moderate"
     )
 
-    assert "Psychological support" in get_service_names(result)
+    assert (
+        "PSYCHOLOGICAL_COUNSELLING"
+        in get_service_codes(result)
+    )
 
 
 def test_nutrition_support_mapping(valid_patient_data):
@@ -65,7 +63,10 @@ def test_nutrition_support_mapping(valid_patient_data):
         "Moderate"
     )
 
-    assert "Nutrition support" in get_service_names(result)
+    assert (
+        "NUTRITIONAL_COUNSELLING"
+        in get_service_codes(result)
+    )
 
 
 def test_transportation_support_mapping(valid_patient_data):
@@ -76,7 +77,15 @@ def test_transportation_support_mapping(valid_patient_data):
         "Low"
     )
 
-    assert "Transportation assistance" in get_service_names(result)
+    assert (
+        "SOCIAL_WORK_PATIENT_SUPPORT"
+        in get_service_codes(result)
+    )
+
+    assert (
+        "Transportation Assistance"
+        in get_service_names(result)
+    )
 
 
 def test_caregiver_support_mapping(valid_patient_data):
@@ -87,7 +96,15 @@ def test_caregiver_support_mapping(valid_patient_data):
         "High"
     )
 
-    assert "Caregiver support" in get_service_names(result)
+    assert (
+        "SOCIAL_WORK_PATIENT_SUPPORT"
+        in get_service_codes(result)
+    )
+
+    assert (
+        "Caregiver Support"
+        in get_service_names(result)
+    )
 
 
 def test_symptom_management_mapping(valid_patient_data):
@@ -98,7 +115,10 @@ def test_symptom_management_mapping(valid_patient_data):
         "Moderate"
     )
 
-    assert "Symptom-management support" in get_service_names(result)
+    assert (
+        "General Symptom-Support Information"
+        in get_service_names(result)
+    )
 
 
 def test_rehabilitation_support_mapping(valid_patient_data):
@@ -109,7 +129,53 @@ def test_rehabilitation_support_mapping(valid_patient_data):
         "Moderate"
     )
 
-    assert "Rehabilitation support" in get_service_names(result)
+    assert (
+        "PHYSIOTHERAPY_REHABILITATION"
+        in get_service_codes(result)
+    )
+
+
+def test_breast_cancer_lymphedema_mapping(valid_patient_data):
+    valid_patient_data["cancer_type"] = "Breast Cancer"
+    valid_patient_data["Arm swelling (lymphedema)"] = 1
+
+    result = map_support_services(
+        valid_patient_data,
+        "Moderate"
+    )
+
+    codes = get_service_codes(result)
+
+    assert "LYMPHEDEMA_MANAGEMENT" in codes
+    assert "PHYSIOTHERAPY_REHABILITATION" in codes
+
+
+def test_lung_cancer_pulmonary_rehabilitation_mapping(
+    valid_patient_data
+):
+    valid_patient_data["cancer_type"] = "Lung Cancer"
+    valid_patient_data["Persistent cough"] = 1
+
+    result = map_support_services(
+        valid_patient_data,
+        "Moderate"
+    )
+
+    assert (
+        "PULMONARY_REHABILITATION"
+        in get_service_codes(result)
+    )
+
+
+def test_pain_management_mapping(valid_patient_data):
+    valid_patient_data["Bone pain"] = 1
+
+    result = map_support_services(
+        valid_patient_data,
+        "Moderate"
+    )
+
+    assert "PAIN_MANAGEMENT" in get_service_codes(result)
 
 
 def test_multiple_services_can_be_returned(valid_patient_data):
@@ -123,12 +189,15 @@ def test_multiple_services_can_be_returned(valid_patient_data):
         "High"
     )
 
-    services = get_service_names(result)
+    codes = get_service_codes(result)
+    names = get_service_names(result)
 
-    assert "Psychological support" in services
-    assert "Nutrition support" in services
-    assert "Transportation assistance" in services
-    assert "Caregiver support" in services
+    assert "PSYCHOLOGICAL_COUNSELLING" in codes
+    assert "NUTRITIONAL_COUNSELLING" in codes
+    assert "SOCIAL_WORK_PATIENT_SUPPORT" in codes
+
+    assert "Transportation Assistance" in names
+    assert "Caregiver Support" in names
 
 
 def test_invalid_support_requirement(valid_patient_data):
@@ -145,6 +214,14 @@ def test_missing_mapping_feature(valid_patient_data):
     with pytest.raises(ValueError):
         map_support_services(
             valid_patient_data,
+            "Moderate"
+        )
+
+
+def test_invalid_patient_data_type():
+    with pytest.raises(TypeError):
+        map_support_services(
+            [],
             "Low"
         )
 
@@ -155,5 +232,16 @@ def test_disclaimer_is_returned(valid_patient_data):
         "Low"
     )
 
+    assert "disclaimer" in result
     assert "not medical diagnoses" in result["disclaimer"]
 
+
+def test_coordination_guidance_for_all_levels(valid_patient_data):
+    for level in ["Low", "Moderate", "High"]:
+        result = map_support_services(
+            valid_patient_data,
+            level
+        )
+
+        assert result["support_requirement"] == level
+        assert result["coordination_guidance"]

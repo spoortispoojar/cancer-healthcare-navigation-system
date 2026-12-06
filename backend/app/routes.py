@@ -10,12 +10,13 @@ from app.database import get_db
 from app.facility_database import get_facility_db
 from app.facility_recommendation import (
     recommend_verified_facilities,
+    recommend_verified_support_facilities,
     list_general_facilities,
 )
 from app.schemas import AssessmentRequest
 from app.service_mapping import map_support_services
-from app.recommendation import recommend_facilities
 from app.treatment_mapping import map_treatment_requirements
+
 
 router = APIRouter()
 
@@ -71,25 +72,59 @@ def create_assessment(
             detail="Invalid support requirement returned by predictor."
         )
 
-    # 3. Identify patient support services.
+    # 3. Identify patient support services using rule-based mapping.
     support_result = map_support_services(
         patient_data,
         support_requirement
     )
 
-    required_support_services = [
-        item["service"]
-        for item in support_result["services"]
+    support_services = support_result["services"]
+
+    # Extract only actual catalogue service codes.
+    # Navigation-only services have service_code=None
+    # and must not be sent to the facility database.
+    required_support_service_codes = [
+        item["service_code"]
+        for item in support_services
+        if item.get("service_code")
     ]
 
-    # 4. Recommend facilities for patient support services.
-    support_facilities = list_general_facilities(
-    db=facility_db,
-    city=request.city,
-    required_support_services=required_support_services,
-   )
+    # 4. Find facilities with verified support-service mappings.
+    if required_support_service_codes:
+        support_facilities = recommend_verified_support_facilities(
+            db=facility_db,
+            required_support_service_codes=required_support_service_codes,
+            city=request.city,
+            cancer_type=patient_data["cancer_type"],
+            patient_latitude=request.latitude,
+            patient_longitude=request.longitude
+        )
 
-    # 5. Map the patient's selected treatment.
+    else:
+        support_facilities = {
+            "status": "NO_REQUIRED_SUPPORT_SERVICES",
+            "results": [],
+            "required_support_service_codes": [],
+            "matched_support_service_codes": [],
+            "unmatched_support_service_codes": [],
+            "message": (
+                "No catalogue-based support services were identified "
+                "for this assessment."
+            )
+        }
+
+    # 5. Retrieve general facilities separately.
+    # These are not verified support-service recommendations.
+    general_facilities = list_general_facilities(
+        db=facility_db,
+        city=request.city,
+        required_support_services=[
+            item["service"]
+            for item in support_services
+        ]
+    )
+
+    # 6. Map the patient's selected treatment.
     treatment_mapping = map_treatment_requirements(
         patient_data["current_treatment"]
     )
@@ -104,7 +139,7 @@ def create_assessment(
         "unmapped_services", []
     )
 
-    # 6. Recommend facilities only when the treatment mapping
+    # 7. Recommend facilities only when treatment mapping
     # is complete and corresponding service codes are available.
     if unmapped_services:
         treatment_facilities = {
@@ -134,7 +169,7 @@ def create_assessment(
             patient_longitude=request.longitude
         )
 
-    # 7. Return both recommendation categories separately.
+    # 8. Return support and treatment recommendations separately.
     return {
         "status": "success",
 
@@ -150,9 +185,19 @@ def create_assessment(
             "coordination_guidance"
         ],
 
-        "support_services": support_result["services"],
+        "support_services": support_services,
 
-        "recommended_facilities": support_facilities,
+        # Backward-compatible field for the existing frontend.
+        # Contains only verified support-facility matches.
+        "recommended_facilities": general_facilities,
+
+        # Complete support recommendation result, including
+        # match status and unmatched service codes.
+        "support_facility_recommendations": support_facilities,
+
+        # General listings are kept separate because their
+        # support services have not been verified.
+        "general_facility_listings": general_facilities,
 
         "treatment_service_mapping": {
             "required_services": required_treatment_services,
@@ -165,8 +210,9 @@ def create_assessment(
 
         "message": (
             "Healthcare navigation results generated successfully. "
-            "Patient support services and verified treatment-facility "
-            "matches are presented separately."
+            "Support services, verified support-facility matches, "
+            "general facility listings, and treatment-facility "
+            "recommendations are presented separately."
         ),
 
         "disclaimer": support_result["disclaimer"]

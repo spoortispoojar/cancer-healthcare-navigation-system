@@ -193,3 +193,53 @@ def recommend_verified_facilities(
         "results": results,
         "message": message,
     }
+def list_general_facilities(
+    db: Session,
+    city: str,
+    required_support_services: list[str] | None = None,
+) -> list[dict]:
+    """
+    Return real facility listings for a city.
+    These are not verified support-service recommendations.
+    """
+
+    if not isinstance(city, str) or not city.strip():
+        return []
+
+    required_support_services = required_support_services or []
+
+    statement = (
+        select(Facility)
+        .where(
+            Facility.city.ilike(city.strip()),
+            ~Facility.name.ilike("TEST ONLY%")
+        )
+        .order_by(Facility.name)
+    )
+
+    facilities = db.scalars(statement).all()
+
+    return [
+        {
+            "facility_id": facility.facility_id,
+            "facility_name": facility.name,
+            "city": facility.city,
+            "address": facility.address,
+            "contact_number": None,
+            "facility_type": facility.facility_type,
+            "matched_support_services": [],
+            "unmatched_support_services": required_support_services,
+            "match_count": 0,
+            "required_count": len(required_support_services),
+            "match_percentage": 0,
+            "match_explanation": (
+                "General oncology facility listing. "
+                "Support services have not been independently "
+                "verified for this facility."
+            ),
+            "verification_status": (
+                "GENERAL_LISTING_NOT_SERVICE_VERIFIED"
+            ),
+        }
+        for facility in facilities
+    ]

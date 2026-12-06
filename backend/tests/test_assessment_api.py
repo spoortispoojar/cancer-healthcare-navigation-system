@@ -117,9 +117,24 @@ def test_assessment_workflow_with_test_predictor(
     assert result["patient_summary"]["city"] == "Bengaluru"
     assert isinstance(result["support_services"], list)
     assert isinstance(result["recommended_facilities"], list)
-    assert len(result["recommended_facilities"]) == 1
-    assert (
-        result["recommended_facilities"][0]["facility_name"]
-        == "Sample Cancer Care Centre"
+    facilities = result["recommended_facilities"]
+
+    assert len(facilities) == 10
+
+    assert all(
+        facility["city"] == "Bengaluru"
+    for facility in facilities
+    )
+
+    assert all(
+        not facility["facility_name"].startswith("TEST ONLY")
+        for facility in facilities
+    )
+
+
+    assert all(
+        facility["verification_status"]
+        == "GENERAL_LISTING_NOT_SERVICE_VERIFIED"
+        for facility in facilities
     )
 

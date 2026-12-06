@@ -555,9 +555,7 @@ function App() {
     const facilities = Array.isArray(apiResult.recommended_facilities)
       ? apiResult.recommended_facilities
       : []
-    const matchedFacilities = facilities.filter(
-      (facility) => Number(facility.match_count) > 0
-    )
+    const matchedFacilities = facilities
     const services = Array.isArray(apiResult.support_services)
       ? apiResult.support_services
       : []
@@ -665,22 +663,33 @@ function App() {
                         {facility.facility_type || 'Not available'}
                       </p>
 
-                      <p>
-                        <strong>Match Score:</strong>{' '}
-                        {typeof facility.match_count === 'number' &&
-                        typeof facility.required_count === 'number' &&
-                        facility.required_count > 0
-                          ? (
-                              (facility.match_count / facility.required_count) * 100
-                            ).toFixed(2) + '%'
-                          : 'Not available'}
-                      </p>
+                      {facility.verification_status ===
+                      'GENERAL_LISTING_NOT_SERVICE_VERIFIED' ? (
+                        <p>
+                          <strong>Listing Status:</strong>{' '}
+                          General oncology facility listing.
+                          Support services are not independently verified.
+                        </p>
+                      ) : (
+                        <p>
+                          <strong>Match Score:</strong>{' '}
+                          {typeof facility.match_count === 'number' &&
+                          typeof facility.required_count === 'number' &&
+                          facility.required_count > 0
+                            ? (
+                                (facility.match_count / facility.required_count) * 100
+                              ).toFixed(2) + '%'
+                            : 'Not available'}
+                            </p>
+                      )}
 
-                      <p>
-                        <strong>Why this facility matched:</strong>{' '}
-                        {facility.match_explanation ||
-                          'No explanation provided.'}
-                      </p>
+                      {facility.verification_status !==
+                      'GENERAL_LISTING_NOT_SERVICE_VERIFIED' && (
+                        <p>
+                          <strong>Why this facility matched:</strong>{' '}
+                          {facility.match_explanation || 'No explanation provided.'}
+                          </p>
+                      )}
 
                       {Array.isArray(facility.matched_support_services) &&
                         facility.matched_support_services.length > 0 && (
@@ -696,19 +705,20 @@ function App() {
                           </div>
                         )}
 
-                      {Array.isArray(facility.unmatched_support_services) &&
-                        facility.unmatched_support_services.length > 0 && (
-                          <div>
-                            <strong>Services not matched:</strong>
-                            <ul>
-                              {facility.unmatched_support_services.map(
-                                (service, i) => (
-                                  <li key={i}>{service}</li>
-                                )
-                              )}
-                            </ul>
-                          </div>
-                        )}
+
+                      {facility.verification_status !==
+                        'GENERAL_LISTING_NOT_SERVICE_VERIFIED' &&
+                      Array.isArray(facility.unmatched_support_services) &&
+                      facility.unmatched_support_services.length > 0 && (
+                        <div>
+                          <strong>Services not matched:</strong>
+                          <ul>
+                            {facility.unmatched_support_services.map((service, i) => (
+                              <li key={i}>{service}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </>

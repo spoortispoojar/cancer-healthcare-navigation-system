@@ -8,7 +8,10 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.facility_database import get_facility_db
-from app.facility_recommendation import recommend_verified_facilities
+from app.facility_recommendation import (
+    recommend_verified_facilities,
+    list_general_facilities,
+)
 from app.schemas import AssessmentRequest
 from app.service_mapping import map_support_services
 from app.recommendation import recommend_facilities
@@ -80,14 +83,11 @@ def create_assessment(
     ]
 
     # 4. Recommend facilities for patient support services.
-    support_facilities = recommend_facilities(
-        db=db,
-        city=request.city,
-        cancer_type=patient_data["cancer_type"],
-        required_support_services=required_support_services,
-        patient_latitude=request.latitude,
-        patient_longitude=request.longitude
-    )
+    support_facilities = list_general_facilities(
+    db=facility_db,
+    city=request.city,
+    required_support_services=required_support_services,
+   )
 
     # 5. Map the patient's selected treatment.
     treatment_mapping = map_treatment_requirements(

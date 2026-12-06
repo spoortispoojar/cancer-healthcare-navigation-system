@@ -224,3 +224,4 @@ __marimo__/
 
 # Local PostgreSQL database backups
 /backend/cancer_healthcare_db_final.dump
+*.dump
